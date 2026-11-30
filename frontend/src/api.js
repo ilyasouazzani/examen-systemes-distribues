@@ -1,7 +1,10 @@
+import {accessToken} from './auth.js';
+
 export async function request(path, method = 'GET', payload) {
+  const token = await accessToken();
   const response = await fetch('/api' + path, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: payload === undefined ? undefined : JSON.stringify(payload)
   });
   if (!response.ok) {
@@ -10,3 +13,4 @@ export async function request(path, method = 'GET', payload) {
   }
   return response.json();
 }
+

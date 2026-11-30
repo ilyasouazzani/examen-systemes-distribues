@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {request} from './api.js';
+import {identity, signIn} from './auth.js';
 import './style.css';
 
 const states = ['DISPONIBLE', 'RUPTURE', 'PRODUCTION', 'ABANDON'];
@@ -179,6 +180,7 @@ function App() {
     <header className="top"><div className="shell"><span className="brand">Gestion des commandes</span>
       <nav aria-label="Sections">{links.map(([key,label])=><button key={key} aria-current={key===tab?'page':undefined}
         onClick={()=>{setTab(key);setEditing(null);setNotice('');setProblem('');}}>{label}</button>)}</nav>
+      <button className="secondary" onClick={()=>identity.logout({redirectUri:location.origin})}>Se déconnecter</button>
     </div></header>
     <main className="shell">
       <div className="page-title"><h1>{title}</h1><button className="secondary" onClick={()=>refresh(tab)}>Actualiser</button></div>
@@ -202,4 +204,11 @@ function App() {
   </>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+const root = createRoot(document.getElementById('root'));
+root.render(<main className="shell"><p role="status">Connexion en cours…</p></main>);
+signIn().then(() => root.render(<App />)).catch(() => {
+  root.render(<main className="shell"><p className="message error" role="alert">
+    Le serveur de connexion est indisponible.</p>
+    <button onClick={()=>location.reload()}>Réessayer</button></main>);
+});
+
