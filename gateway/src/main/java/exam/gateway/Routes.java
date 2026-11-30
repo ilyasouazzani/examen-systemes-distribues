@@ -9,7 +9,7 @@ import org.springframework.http.HttpMethod;
 @Configuration
 class Routes {
     @Bean
-    RouteLocator routes(RouteLocatorBuilder builder) {
+    RouteLocator apiRoutes(RouteLocatorBuilder builder) {
         var routes = builder.routes();
         add(routes, "customer", "/api/customers");
         add(routes, "inventory", "/api/categories", "/api/products");
