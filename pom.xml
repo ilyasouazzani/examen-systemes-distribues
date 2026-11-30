@@ -30,5 +30,7 @@
     <module>cqrs-common</module>
     <module>customer-command</module>
     <module>customer-query</module>
+    <module>inventory-command</module>
+    <module>inventory-query</module>
   </modules>
 </project>
