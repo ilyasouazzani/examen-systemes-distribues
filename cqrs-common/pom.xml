@@ -1,0 +1,12 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>exam</groupId><artifactId>systemes-distribues</artifactId><version>1.0.0</version></parent>
+  <artifactId>cqrs-common</artifactId>
+  <dependencies>
+    <dependency><groupId>exam</groupId><artifactId>contracts</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.springframework</groupId><artifactId>spring-jdbc</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.axonframework</groupId><artifactId>axon-messaging</artifactId><version>${axon.version}</version></dependency>
+  </dependencies>
+
+</project>

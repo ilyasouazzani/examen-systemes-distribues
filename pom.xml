@@ -26,5 +26,9 @@
     </dependencies>
   </dependencyManagement>
   <modules>
+    <module>contracts</module>
+    <module>cqrs-common</module>
+    <module>customer-command</module>
+    <module>customer-query</module>
   </modules>
 </project>

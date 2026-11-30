@@ -1,0 +1,9 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>exam</groupId><artifactId>systemes-distribues</artifactId><version>1.0.0</version></parent>
+  <artifactId>contracts</artifactId>
+  <dependencies>
+    <dependency><groupId>org.axonframework</groupId><artifactId>axon-modelling</artifactId><version>${axon.version}</version></dependency>
+  </dependencies>
+
+</project>
