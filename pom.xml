@@ -34,5 +34,8 @@
     <module>inventory-query</module>
     <module>order-command</module>
     <module>order-query</module>
+    <module>discovery</module>
+    <module>configuration</module>
+    <module>gateway</module>
   </modules>
 </project>
