@@ -1,0 +1,195 @@
+name: examen-systemes-distribues
+
+include:
+  - infra/compose.infra.yml
+
+x-java: &java
+  image: examen-distributed-java:local
+  pull_policy: never
+  restart: on-failure
+
+x-client-env: &client-env
+  CONFIG_URL: http://configuration:8888
+  EUREKA_URL: http://discovery:8761/eureka/
+
+x-axon-env: &axon-env
+  <<: *client-env
+  AXON_HOST: axon:8124
+
+x-query-env: &query-env
+  <<: *axon-env
+  DB_BASE: jdbc:mysql://mysql:3306/
+  DB_USER: exam
+  DB_PASSWORD: ${MYSQL_PASSWORD:-exam-dev}
+
+x-client-deps: &client-deps
+  configuration:
+    condition: service_healthy
+  discovery:
+    condition: service_healthy
+
+x-command-deps: &command-deps
+  <<: *client-deps
+  axon:
+    condition: service_started
+
+x-query-deps: &query-deps
+  <<: *command-deps
+  mysql:
+    condition: service_healthy
+
+services:
+  configuration:
+    <<: *java
+    build:
+      context: .
+    command: ["/apps/configuration.jar"]
+    environment:
+      CONFIG_REPOSITORY: file:/config-repo
+    volumes:
+      - ./config-repo:/config-repo:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  discovery:
+    <<: *java
+    command: ["/apps/discovery.jar"]
+    depends_on:
+      configuration:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2.5
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8089
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-dev}
+    volumes:
+      - ./infra/examen-realm.json:/opt/keycloak/data/import/examen-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    ports:
+      - "127.0.0.1:8089:8080"
+
+  gateway:
+    <<: *java
+    command: ["/apps/gateway.jar"]
+    environment:
+      <<: *client-env
+      OIDC_ISSUER: http://localhost:8089/realms/examen
+      OIDC_JWKS: http://keycloak:8080/realms/examen/protocol/openid-connect/certs
+    depends_on: *client-deps
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  customer-command:
+    <<: *java
+    command: ["/apps/customer-command.jar"]
+    environment: *axon-env
+    depends_on: *command-deps
+
+  customer-query:
+    <<: *java
+    command: ["/apps/customer-query.jar"]
+    environment: *query-env
+    depends_on: *query-deps
+
+  inventory-command:
+    <<: *java
+    command: ["/apps/inventory-command.jar"]
+    environment:
+      <<: *axon-env
+      INVENTORY_QUERY_URL: http://inventory-query:8080
+    depends_on:
+      <<: *command-deps
+      inventory-query:
+        condition: service_started
+
+  inventory-query:
+    <<: *java
+    command: ["/apps/inventory-query.jar"]
+    environment: *query-env
+    depends_on: *query-deps
+
+  order-command:
+    <<: *java
+    command: ["/apps/order-command.jar"]
+    environment:
+      <<: *axon-env
+      INVENTORY_QUERY_URL: http://inventory-query:8080
+      CUSTOMER_QUERY_URL: http://customer-query:8080
+    depends_on:
+      <<: *command-deps
+      inventory-query:
+        condition: service_started
+      customer-query:
+        condition: service_started
+
+  order-query:
+    <<: *java
+    command: ["/apps/order-query.jar"]
+    environment:
+      <<: *query-env
+      KAFKA_HOST: kafka:9092
+    depends_on:
+      <<: *query-deps
+      kafka-init:
+        condition: service_completed_successfully
+
+  kafka-init:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka:
+        condition: service_started
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for attempt in {1..45}; do
+          if /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; then
+            for topic in orders.created orders.metrics.5s; do
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create \
+                --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+            done
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "Kafka indisponible" >&2
+        exit 1
+
+  analytics:
+    <<: *java
+    command: ["/apps/analytics.jar"]
+    environment:
+      <<: *client-env
+      KAFKA_HOST: kafka:9092
+      STREAMS_STATE_DIR: /streams
+    depends_on:
+      <<: *client-deps
+      kafka-init:
+        condition: service_completed_successfully
+    volumes:
+      - stream-state:/streams
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      gateway:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    ports:
+      - "127.0.0.1:3000:80"
+
+volumes:
+  stream-state:
+  keycloak-data:
