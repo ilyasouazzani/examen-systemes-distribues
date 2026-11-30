@@ -37,5 +37,6 @@
     <module>discovery</module>
     <module>configuration</module>
     <module>gateway</module>
+    <module>analytics</module>
   </modules>
 </project>
