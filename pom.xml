@@ -32,5 +32,7 @@
     <module>customer-query</module>
     <module>inventory-command</module>
     <module>inventory-query</module>
+    <module>order-command</module>
+    <module>order-query</module>
   </modules>
 </project>
